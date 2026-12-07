@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Analyste FC — Prédictions de football</title>
+<style>
+:root{--bg:#0a0e0c;--card:#121815;--card2:#18201c;--ink:#eef3ee;--mut:#8a948f;--line:#222b26;--acc:#c1ff72;--h:#2f80ed;--n:#7d8884;--a:#f2994a;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(900px 400px at 50% -100px,#16301b 0,transparent 70%),var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:600px;margin:0 auto;padding:20px 14px 50px}
+header h1{font-size:26px;margin:0;letter-spacing:-.02em}header h1 span{color:var(--acc)}
+header p{margin:4px 0 16px;color:var(--mut);font-size:14px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;padding:9px 15px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
+.tab.on{background:var(--acc);color:#0b1500;border-color:var(--acc)}
+.day{margin:18px 2px 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.m{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px;cursor:pointer}
+.m:active{background:var(--card2)}
+.time{font-size:12px;color:var(--mut);margin-bottom:10px}
+.teams{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
+.t{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;min-width:0}
+.t.r{flex-direction:row-reverse;text-align:right}
+.t img{width:28px;height:28px;object-fit:contain;flex:none}
+.t span{overflow:hidden;text-overflow:ellipsis}
+.vs{color:var(--mut);font-size:12px}
+.bar{display:flex;height:10px;border-radius:99px;overflow:hidden;margin:14px 0 6px;gap:2px}
+.bar i{display:block}
+.leg{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.leg b{color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{padding:5px 10px;border-radius:99px;background:var(--card2);border:1px solid var(--line);font-size:12px}
+.chip.hl{background:var(--acc);color:#0b1500;border-color:var(--acc);font-weight:700}
+.det{display:none;margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+.m.open .det{display:block}
+.r2{display:flex;justify-content:space-between;padding:6px 0;font-size:14px;gap:10px}
+.r2 span:first-child{color:var(--mut)}
+.av{width:28px;height:28px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;overflow:hidden;flex:none;color:var(--mut)}
+.av img{width:100%;height:100%;object-fit:cover}
+.pl{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px}
+.pl .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lab{font-size:12px;color:var(--mut);margin-top:10px}
+.chip.bs{display:inline-flex;align-items:center;gap:6px}
+.msg{text-align:center;color:var(--mut);padding:40px 10px}
+.err{color:#ff8a80}
+footer{margin-top:26px;font-size:11px;color:var(--mut);text-align:center}
+</style></head><body><main>
+<header><h1>⚽ Analyste <span>FC</span></h1>
+<p>Prédictions des prochains matchs, calculées à partir des statistiques de la saison.</p></header>
+<nav class="tabs" id="tabs"></nav>
+<div id="list"><p class="msg">Chargement…</p></div>
+<footer>Données football-data.org, mises à jour toutes les 6 heures. Buteurs estimés d’après les meilleurs buteurs de la compétition. Photos : Wikipédia / Wikimedia Commons, quand disponibles. Prédictions statistiques informatives, aucun résultat garanti. Ceci n’est pas un service de paris.</footer>
+</main><script>
+const LG=[[61,'Ligue 1'],[2,'Ligue des champions'],[39,'Premier League'],[140,'La Liga'],[135,'Serie A'],[78,'Bundesliga']];
+const $=i=>document.getElementById(i),pc=x=>Math.round(x*100),store={};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const r2=(a,b)=>{const d=el('div','r2');d.append(el('span','',a),el('span','',b));return d};
+const ph={};
+try{Object.assign(ph,JSON.parse(localStorage.getItem('ph')||'{}'))}catch(e){}
+const savePh=()=>{try{localStorage.setItem('ph',JSON.stringify(ph))}catch(e){}};
+// Photo d'un joueur : Wikipédia (seulement si la page est celle d'un footballeur), sinon initiales.
+function av(name,sz){
+  const d=el('span','av',name.split(' ').filter(Boolean).slice(-2).map(w=>w[0]).join('').toUpperCase());
+  if(sz)d.style.width=d.style.height=sz+'px';
+  const show=u=>{if(!u)return;const i=el('img');i.alt='';i.referrerPolicy='no-referrer';i.onload=()=>d.replaceChildren(i);i.src=u};
+  if(name in ph)show(ph[name]);
+  else fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(name.replace(/ /g,'_')))
+    .then(r=>r.status===404?{}:r.ok?r.json():Promise.reject())
+    .then(j=>{const u=j.type==='standard'&&/footballer|soccer/i.test(j.description||'')&&j.thumbnail?j.thumbnail.source:null;ph[name]=u;savePh();show(u)})
+    .catch(()=>{});
+  return d;
+}
+const pl=x=>{const d=el('div','pl');if(!x){d.textContent='Indisponible';return d}d.append(av(x.n),el('span','n',x.n),el('b','',pc(x.p)+' %'));return d};
+let cur=LG[0][0];
+LG.forEach(([id,n])=>{const b=el('button','tab',n);b.dataset.id=id;b.onclick=()=>load(id);$('tabs').append(b)});
+
+const sc=l=>l&&l.length?l.map(x=>x.n+' ('+pc(x.p)+' %)').join(' · '):'indisponible';
+function card(m){
+  const c=el('div','m');
+  c.append(el('div','time',new Date(m.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})));
+  const tm=el('div','teams');
+  const side=(t,r)=>{const d=el('div','t'+(r?' r':''));const i=el('img');i.src=t.logo;i.alt='';i.loading='lazy';d.append(i,el('span','',t.name));return d};
+  tm.append(side(m.home,0),el('div','vs','vs'),side(m.away,1));c.append(tm);
+  const p=m.pred;
+  if(!p){c.append(el('p','msg','Statistiques indisponibles pour ce match.'));return c}
+  const bar=el('div','bar');
+  [['--h',p.p[0]],['--n',p.p[1]],['--a',p.p[2]]].forEach(([v,x])=>{const i=el('i');i.style.width=pc(x)+'%';i.style.background='var('+v+')';bar.append(i)});
+  const leg=el('div','leg');
+  [['1',p.p[0]],['N',p.p[1]],['2',p.p[2]]].forEach(([l,x])=>{const s=el('span');s.append(l+' · ');s.append(el('b','',pc(x)+' %'));leg.append(s)});
+  c.append(bar,leg);
+  const mx=Math.max(...p.p),w=mx===p.p[0]?m.home.name:mx===p.p[2]?m.away.name:'Match nul';
+  const chips=el('div','chips');
+  chips.append(el('span','chip hl','Pronostic : '+w),el('span','chip','Score probable '+p.scores[0][0]+'-'+p.scores[0][1]),el('span','chip','Confiance '+p.conf+'/100'));
+  if(p.best){const bc=el('span','chip bs');bc.append(av(p.best.n,18),'Buteur probable : '+p.best.n+' ('+pc(p.best.p)+' %)');chips.append(bc)}
+  c.append(chips);
+  const det=el('div','det');
+  det.append(r2('Scores probables',p.scores.map(s=>s[0]+'-'+s[1]+' ('+pc(s[2])+' %)').join(' · ')),
+    r2('Les deux équipes marquent',pc(p.btts)+' %'),r2('Plus de 2,5 buts',pc(p.o25)+' %'),
+    r2('Buts attendus',p.lh.toFixed(1)+' – '+p.la.toFixed(1)),
+    r2('Forme (5 derniers)',(m.home.form||'?').slice(-5)+' · '+(m.away.form||'?').slice(-5)));
+  const sb=el('div');det.append(sb);c.append(det);
+  let built=0;
+  c.onclick=()=>{c.classList.toggle('open');if(!built){built=1;[[m.home.name,p.sh],[m.away.name,p.sa]].forEach(([n,l])=>{sb.append(el('div','lab','Buteurs probables · '+n));(l&&l.length?l:[null]).forEach(x=>sb.append(pl(x)))})}};
+  return c;
+}
+function show(d){
+  const L=$('list');L.replaceChildren();
+  if(!d.matches.length){L.append(el('p','msg','Aucun match à venir dans les 8 prochains jours.'));return}
+  let day='';
+  d.matches.forEach(m=>{
+    const k=new Date(m.date).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+    if(k!==day){day=k;L.append(el('div','day',k))}
+    L.append(card(m));
+  });
+}
+async function load(id){
+  cur=id;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',+t.dataset.id===id));
+  if(store[id])return show(store[id]);
+  $('list').replaceChildren(el('p','msg','Chargement…'));
+  try{
+    const r=await fetch('/api/analyse?league='+id),d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Erreur');
+    store[id]=d;if(cur===id)show(d);
+  }catch(e){if(cur===id)$('list').replaceChildren(el('p','msg err','Impossible de charger : '+e.message))}
+}
+load(cur);
+</script></body></html>
